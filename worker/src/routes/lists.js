@@ -62,3 +62,26 @@ listRoutes.delete('/lists/:id', async (c) => {
   if (!result || result.meta.changes === 0) return c.json({ error: 'Liste introuvable' }, 404)
   return c.body(null, 204)
 })
+
+listRoutes.post('/lists/:id/duplicate', zValidator('json', z.object({
+  name: nameSchema.optional()
+})), async (c) => {
+  const id = intId(c)
+  const source = id && await c.env.DB.prepare('SELECT id, name FROM lists WHERE id = ?').bind(id).first()
+  if (!source) return c.json({ error: 'Liste introuvable' }, 404)
+
+  const newName = c.req.valid('json').name || `${source.name} (copie)`
+  const db = c.env.DB
+  // Pas de transactions interactives dans D1 : batch() est atomique.
+  // AUTOINCREMENT garantit que max(id) est la liste insérée par le 1er statement.
+  const results = await db.batch([
+    db.prepare('INSERT INTO lists (name) VALUES (?)').bind(newName),
+    db.prepare(
+      `INSERT INTO items (list_id, section_id, name, quantity, checked, position)
+       SELECT (SELECT max(id) FROM lists), section_id, name, quantity, 0, position
+       FROM items WHERE list_id = ?`
+    ).bind(source.id),
+    db.prepare('SELECT id, name, created_at FROM lists ORDER BY id DESC LIMIT 1')
+  ])
+  return c.json(results[2].results[0], 201)
+})

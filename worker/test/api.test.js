@@ -149,3 +149,31 @@ test(`la suppression d’un rayon conserve les articles (section_id null)`, asyn
   const found = detail.items.find((i) => i.id === item.id)
   expect(found.section_id).toBe(null)
 })
+
+test('la duplication copie les articles décochés', async () => {
+  const list = await (await call('POST', '/api/lists', { name: 'Originale' })).json()
+  await call('POST', `/api/lists/${list.id}/items`, { name: 'Pain' })
+  const lait = await (await call('POST', `/api/lists/${list.id}/items`, { name: 'Lait' })).json()
+  await call('PATCH', `/api/items/${lait.id}`, { checked: true })
+
+  let res = await call('POST', `/api/lists/${list.id}/duplicate`, {})
+  expect(res.status).toBe(201)
+  const copy = await res.json()
+  expect(copy.name).toBe('Originale (copie)')
+  expect(copy.id).not.toBe(list.id)
+
+  res = await call('GET', `/api/lists/${copy.id}`)
+  const items = (await res.json()).items
+  expect(items.length).toBe(2)
+  expect(items.every((i) => i.checked === false)).toBe(true)
+})
+
+test('la duplication accepte un nom personnalisé et 404 sur liste inconnue', async () => {
+  const list = await (await call('POST', '/api/lists', { name: 'Source' })).json()
+  let res = await call('POST', `/api/lists/${list.id}/duplicate`, { name: 'Mon nom' })
+  expect(res.status).toBe(201)
+  expect((await res.json()).name).toBe('Mon nom')
+
+  res = await call('POST', '/api/lists/99999/duplicate', {})
+  expect(res.status).toBe(404)
+})
