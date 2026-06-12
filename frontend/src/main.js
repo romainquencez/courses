@@ -1,0 +1,20 @@
+import { createApp } from 'vue'
+import { createRouter, createWebHistory } from 'vue-router'
+import App from './App.vue'
+import HomeView from './views/HomeView.vue'
+import ListEditView from './views/ListEditView.vue'
+import ShoppingView from './views/ShoppingView.vue'
+import SectionsView from './views/SectionsView.vue'
+import './style.css'
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', component: HomeView },
+    { path: '/lists/:id', component: ListEditView },
+    { path: '/lists/:id/courses', component: ShoppingView },
+    { path: '/rayons', component: SectionsView }
+  ]
+})
+
+createApp(App).use(router).mount('#app')
