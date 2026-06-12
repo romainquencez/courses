@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config'
-import { cloudflareTest, cloudflarePool, readD1Migrations } from '@cloudflare/vitest-pool-workers'
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-pool-workers'
 import { fileURLToPath } from 'node:url'
 
 export default defineConfig(async () => {
@@ -15,14 +15,7 @@ export default defineConfig(async () => {
       }
     })],
     test: {
-      setupFiles: ['./test/apply-migrations.js'],
-      pool: cloudflarePool({
-        miniflare: {
-          compatibilityDate: '2026-06-01',
-          d1Databases: ['DB'],
-          bindings: { TEST_MIGRATIONS: migrations }
-        }
-      })
+      setupFiles: ['./test/apply-migrations.js']
     }
   }
 })
