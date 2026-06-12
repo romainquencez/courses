@@ -7,67 +7,52 @@ qui bloque toute action autre que cocher/décocher.
 ## Stack
 
 - **Frontend** : Vue 3 + Vite + vite-plugin-pwa (`frontend/`)
-- **Backend** : Fastify 5 + PostgreSQL (`backend/`, API REST sous `/api`)
-- **Base de données** : PostgreSQL 17
+- **Backend** : Cloudflare Worker (Hono) — API REST sous `/api` (`worker/`)
+- **Base de données** : Cloudflare D1 (SQLite managé)
 
-## Lancer en local (Docker)
+Le Worker sert aussi les assets statiques du frontend (`frontend/dist`) avec
+fallback SPA : un seul déploiement, un seul domaine.
+
+## Lancer en local
+
+Deux terminaux :
 
 ```bash
-docker compose up
+# 1. L'API + D1 locale (migrations appliquées automatiquement)
+cd worker && npm install && npm run dev        # http://localhost:8787
+
+# 2. Le frontend avec hot-reload (proxy /api → 8787)
+cd frontend && npm install && npm run dev      # http://localhost:5173
 ```
 
 - App : http://localhost:5173
-- API : http://localhost:3000/api/health
+- API : http://localhost:8787/api/health
 
-Les trois services (db, api, web) tournent en mode dev avec hot-reload.
-Les migrations et le seed des rayons par défaut s'exécutent automatiquement
-au démarrage du backend.
-
-### Tests backend
+### Tests
 
 ```bash
-docker compose up -d db api
-docker compose exec api npm test
+cd worker && npm test
 ```
 
-## Production
+Les tests s'exécutent dans le runtime Workers (vitest +
+`@cloudflare/vitest-pool-workers`) avec une base D1 éphémère.
 
-### Backend : image Docker
+## Déploiement
+
+Première fois : créer la base D1 et reporter son id dans `worker/wrangler.jsonc` :
 
 ```bash
-docker build -t courses-api ./backend
-docker run -d \
-  -e DATABASE_URL=postgres://user:password@host:5432/courses \
-  -p 3000:3000 \
-  courses-api
+cd worker
+npx wrangler d1 create courses     # copier database_id dans wrangler.jsonc
 ```
 
-Le backend exécute ses migrations au démarrage : il suffit que la base existe.
-
-### Frontend : build + envoi FTP
+À chaque déploiement :
 
 ```bash
-cd frontend
-VITE_API_URL=https://api.mondomaine.fr npm run build   # assets dans dist/
-```
-
-`VITE_API_URL` est l'URL publique de l'API (laisser vide si l'API est servie
-sur le même domaine sous `/api`).
-
-Envoi des assets sur le serveur (script fourni, nécessite `lftp`) :
-
-```bash
-FTP_HOST=ftp.mondomaine.fr FTP_USER=moncompte FTP_PASS=secret \
-FTP_DIR=/www/courses ./deploy-front.sh
-```
-
-⚠️ Le serveur web doit rediriger toutes les routes vers `index.html`
-(SPA fallback), par exemple avec un `.htaccess` :
-
-```apache
-RewriteEngine On
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^ index.html [L]
+cd frontend && npm run build       # assets dans frontend/dist
+cd ../worker
+npx wrangler d1 migrations apply courses --remote
+npm run deploy                     # wrangler deploy
 ```
 
 ## Mode protégé 🔒
