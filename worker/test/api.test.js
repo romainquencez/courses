@@ -84,3 +84,68 @@ test('404 sur les listes inexistantes', async () => {
     expect(res.status, `${method} ${path}`).toBe(404)
   }
 })
+
+test('CRUD articles : ajout, cochage, compteurs, changement de rayon, suppression', async () => {
+  const list = await (await call('POST', '/api/lists', { name: 'Avec articles' })).json()
+  const sections = await (await call('GET', '/api/sections')).json()
+
+  let res = await call('POST', `/api/lists/${list.id}/items`, {
+    name: 'Pommes', quantity: '1 kg', section_id: sections[0].id
+  })
+  expect(res.status).toBe(201)
+  const item = await res.json()
+  expect(item.checked).toBe(false)
+  expect(item.position).toBe(0)
+
+  res = await call('POST', `/api/lists/${list.id}/items`, { name: 'Lessive' })
+  expect(res.status).toBe(201)
+  expect((await res.json()).position).toBe(1)
+
+  res = await call('PATCH', `/api/items/${item.id}`, { checked: true })
+  expect(res.status).toBe(200)
+  expect((await res.json()).checked).toBe(true)
+
+  res = await call('GET', `/api/lists/${list.id}`)
+  const detail = await res.json()
+  expect(detail.items.length).toBe(2)
+  expect(detail.items[0].name).toBe('Pommes')
+  expect(detail.items[0].section_name).toBe(sections[0].name)
+
+  res = await call('GET', '/api/lists')
+  const summary = (await res.json()).find((l) => l.id === list.id)
+  expect(summary.total_items).toBe(2)
+  expect(summary.checked_items).toBe(1)
+
+  res = await call('PATCH', `/api/items/${item.id}`, { section_id: sections[1].id, quantity: '2 kg' })
+  const moved = await res.json()
+  expect(moved.section_id).toBe(sections[1].id)
+  expect(moved.quantity).toBe('2 kg')
+  expect(moved.checked).toBe(true)
+
+  res = await call('DELETE', `/api/items/${item.id}`)
+  expect(res.status).toBe(204)
+})
+
+test('404 sur les articles inexistants', async () => {
+  let res = await call('PATCH', '/api/items/99999', { name: 'x' })
+  expect(res.status).toBe(404)
+  res = await call('DELETE', '/api/items/99999')
+  expect(res.status).toBe(404)
+  res = await call('POST', '/api/lists/99999/items', { name: 'x' })
+  expect(res.status).toBe(404)
+})
+
+test(`la suppression d’un rayon conserve les articles (section_id null)`, async () => {
+  const section = await (await call('POST', '/api/sections', { name: 'Rayon éphémère' })).json()
+  const list = await (await call('POST', '/api/lists', { name: 'Avec rayon' })).json()
+  const item = await (await call('POST', `/api/lists/${list.id}/items`, {
+    name: 'Truc', section_id: section.id
+  })).json()
+
+  const res = await call('DELETE', `/api/sections/${section.id}`)
+  expect(res.status).toBe(204)
+
+  const detail = await (await call('GET', `/api/lists/${list.id}`)).json()
+  const found = detail.items.find((i) => i.id === item.id)
+  expect(found.section_id).toBe(null)
+})
