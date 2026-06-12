@@ -47,3 +47,40 @@ test('PATCH /api/sections/99999 répond 404', async () => {
   expect(res.status).toBe(404)
   expect(await res.json()).toEqual({ error: 'Rayon introuvable' })
 })
+
+test('CRUD listes : création, lecture, renommage, suppression', async () => {
+  let res = await call('POST', '/api/lists', { name: 'Semaine' })
+  expect(res.status).toBe(201)
+  const list = await res.json()
+  expect(list.name).toBe('Semaine')
+  expect(list.created_at).toBeTruthy()
+
+  res = await call('GET', `/api/lists/${list.id}`)
+  expect(res.status).toBe(200)
+  const detail = await res.json()
+  expect(detail.name).toBe('Semaine')
+  expect(detail.items).toEqual([])
+
+  res = await call('GET', '/api/lists')
+  const summary = (await res.json()).find((l) => l.id === list.id)
+  expect(summary.total_items).toBe(0)
+  expect(summary.checked_items).toBe(0)
+
+  res = await call('PATCH', `/api/lists/${list.id}`, { name: 'Semaine 24' })
+  expect((await res.json()).name).toBe('Semaine 24')
+
+  res = await call('DELETE', `/api/lists/${list.id}`)
+  expect(res.status).toBe(204)
+})
+
+test('404 sur les listes inexistantes', async () => {
+  for (const [method, path] of [
+    ['GET', '/api/lists/99999'],
+    ['PATCH', '/api/lists/99999'],
+    ['DELETE', '/api/lists/99999']
+  ]) {
+    const body = method === 'PATCH' ? { name: 'x' } : undefined
+    const res = await call(method, path, body)
+    expect(res.status, `${method} ${path}`).toBe(404)
+  }
+})
