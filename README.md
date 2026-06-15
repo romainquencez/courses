@@ -15,15 +15,25 @@ fallback SPA : un seul déploiement, un seul domaine.
 
 ## Lancer en local
 
-Deux terminaux :
+La première fois, appliquer les migrations sur la base D1 locale :
 
 ```bash
-# 1. L'API + D1 locale (migrations appliquées automatiquement)
-cd worker && npm install && npm run dev        # http://localhost:8787
+cd worker && npm install
+npx wrangler d1 migrations apply courses --local
+```
+
+Ensuite, deux terminaux :
+
+```bash
+# 1. L'API + D1 locale
+cd worker && npm run dev                        # http://localhost:8787
 
 # 2. Le frontend avec hot-reload (proxy /api → 8787)
 cd frontend && npm install && npm run dev      # http://localhost:5173
 ```
+
+La base D1 locale est persistée dans `worker/.wrangler/` ; il suffit de
+réappliquer les migrations après en avoir ajouté une nouvelle.
 
 - App : http://localhost:5173
 - API : http://localhost:8787/api/health
