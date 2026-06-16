@@ -46,6 +46,13 @@ listRoutes.get('/lists/:id', async (c) => {
   return c.json({ ...list, items: results.map(serializeItem) })
 })
 
+listRoutes.get('/lists/:id/ws', (c) => {
+  const id = intId(c)
+  if (!id) return c.json({ error: 'Liste introuvable' }, 404)
+  const stub = c.env.LIST_HUB.getByName(String(id))
+  return stub.fetch(c.req.raw)
+})
+
 listRoutes.patch('/lists/:id', zValidator('json', z.object({ name: nameSchema })), async (c) => {
   const id = intId(c)
   const { name } = c.req.valid('json')

@@ -1,5 +1,6 @@
 import { test, expect } from 'vitest'
 import { env } from 'cloudflare:test'
+import app from '../src/index.js'
 
 // Ouvre un WebSocket vers le DO d'une liste et renvoie le socket client accepté.
 async function connectWs(listId) {
@@ -21,4 +22,20 @@ test('broadcast diffuse le payload à tous les sockets connectés', async () => 
   await stub.broadcast({ type: 'changed', clientId: 'tab-A' })
 
   expect(JSON.parse(await received)).toEqual({ type: 'changed', clientId: 'tab-A' })
+})
+
+test('GET /api/lists/:id/ws établit un WebSocket (101)', async () => {
+  const createRes = await app.request('/api/lists', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'WS' })
+  }, env)
+  const list = await createRes.json()
+
+  const res = await app.request(`/api/lists/${list.id}/ws`, {
+    headers: { Upgrade: 'websocket' }
+  }, env)
+
+  expect(res.status).toBe(101)
+  expect(res.webSocket).toBeTruthy()
 })
