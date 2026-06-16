@@ -8,9 +8,12 @@ export default defineConfig(async () => {
 
   return {
     plugins: [cloudflareTest({
+      // main permet au pool de résoudre la classe ListHub exportée par l'entrée.
+      main: './src/index.js',
       miniflare: {
         compatibilityDate: '2026-06-01',
         d1Databases: ['DB'],
+        durableObjects: { LIST_HUB: 'ListHub' },
         bindings: { TEST_MIGRATIONS: migrations }
       }
     })],
