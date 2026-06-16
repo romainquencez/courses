@@ -11,4 +11,6 @@ app.route('/', sectionRoutes)
 app.route('/', listRoutes)
 app.route('/', itemRoutes)
 
+export { ListHub } from './list-hub.js'
+
 export default app

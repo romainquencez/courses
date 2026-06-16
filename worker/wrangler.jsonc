@@ -24,6 +24,14 @@
 			"database_id": "68a7c3a3-88ef-4b2a-b171-ca09f891a2aa"
 		}
 	],
+	"durable_objects": {
+		"bindings": [
+			{ "name": "LIST_HUB", "class_name": "ListHub" }
+		]
+	},
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["ListHub"] }
+	],
 	"observability": {
 		"enabled": true
 	}

@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
-import { intId, serializeItem } from './helpers.js'
+import { intId, serializeItem, notifyList } from './helpers.js'
 
 const nameSchema = z.string().trim().min(1).max(200)
 const quantitySchema = z.string().trim().max(50)
@@ -24,6 +24,7 @@ itemRoutes.post('/lists/:id/items', zValidator('json', z.object({
              (SELECT coalesce(max(position), -1) + 1 FROM items WHERE list_id = ?1))
      RETURNING id, list_id, section_id, name, quantity, checked, position`
   ).bind(listId, section_id, name, quantity).first()
+  await notifyList(c.env, listId, c.req.header('X-Client-Id'))
   return c.json(serializeItem(row), 201)
 })
 
@@ -53,12 +54,15 @@ itemRoutes.patch('/items/:id', zValidator('json', z.object({
     id
   ).first()
   if (!row) return c.json({ error: 'Article introuvable' }, 404)
+  await notifyList(c.env, row.list_id, c.req.header('X-Client-Id'))
   return c.json(serializeItem(row))
 })
 
 itemRoutes.delete('/items/:id', async (c) => {
   const id = intId(c)
-  const result = id && await c.env.DB.prepare('DELETE FROM items WHERE id = ?').bind(id).run()
-  if (!result || result.meta.changes === 0) return c.json({ error: 'Article introuvable' }, 404)
+  const item = id && await c.env.DB.prepare('SELECT list_id FROM items WHERE id = ?').bind(id).first()
+  if (!item) return c.json({ error: 'Article introuvable' }, 404)
+  await c.env.DB.prepare('DELETE FROM items WHERE id = ?').bind(id).run()
+  await notifyList(c.env, item.list_id, c.req.header('X-Client-Id'))
   return c.body(null, 204)
 })

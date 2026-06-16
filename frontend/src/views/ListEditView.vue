@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api.js'
+import { useListSync } from '../composables/useListSync.js'
 import { showToast } from '../composables/useToast.js'
 import SheetModal from '../components/SheetModal.vue'
 
@@ -23,12 +24,22 @@ const editQty = ref('')
 const editSection = ref(null)
 
 async function load() {
-  const [l, s] = await Promise.all([api.lists.one(listId), api.sections.all()])
-  list.value = l
-  sections.value = s
+  try {
+    const [l, s] = await Promise.all([api.lists.one(listId), api.sections.all()])
+    list.value = l
+    sections.value = s
+  } catch (e) {
+    if (e.status === 404) {
+      showToast('Liste supprimée')
+      router.push('/')
+    } else {
+      showToast('Erreur réseau, réessayez')
+    }
+  }
 }
 
 onMounted(load)
+useListSync(listId, load)
 
 const groups = computed(() => {
   if (!list.value) return []

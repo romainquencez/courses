@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api.js'
+import { useListSync } from '../composables/useListSync.js'
 import { showToast } from '../composables/useToast.js'
 import CheckToggle from '../components/CheckToggle.vue'
 
@@ -20,10 +21,20 @@ let progressFrame = null
 const UNLOCK_MS = 1500
 
 async function load() {
-  list.value = await api.lists.one(listId)
+  try {
+    list.value = await api.lists.one(listId)
+  } catch (e) {
+    if (e.status === 404) {
+      showToast('Liste supprimée')
+      router.push('/')
+    } else {
+      showToast('Erreur réseau, réessayez')
+    }
+  }
 }
 
 onMounted(load)
+useListSync(listId, load)
 
 const groups = computed(() => {
   if (!list.value) return []

@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
-import { intId, serializeItem } from './helpers.js'
+import { intId, serializeItem, notifyList } from './helpers.js'
 
 const nameSchema = z.string().trim().min(1).max(200)
 
@@ -46,6 +46,13 @@ listRoutes.get('/lists/:id', async (c) => {
   return c.json({ ...list, items: results.map(serializeItem) })
 })
 
+listRoutes.get('/lists/:id/ws', (c) => {
+  const id = intId(c)
+  if (!id) return c.json({ error: 'Liste introuvable' }, 404)
+  const stub = c.env.LIST_HUB.getByName(String(id))
+  return stub.fetch(c.req.raw)
+})
+
 listRoutes.patch('/lists/:id', zValidator('json', z.object({ name: nameSchema })), async (c) => {
   const id = intId(c)
   const { name } = c.req.valid('json')
@@ -53,6 +60,7 @@ listRoutes.patch('/lists/:id', zValidator('json', z.object({ name: nameSchema })
     'UPDATE lists SET name = ? WHERE id = ? RETURNING id, name, created_at'
   ).bind(name, id).first()
   if (!row) return c.json({ error: 'Liste introuvable' }, 404)
+  await notifyList(c.env, id, c.req.header('X-Client-Id'))
   return c.json(row)
 })
 
@@ -60,6 +68,7 @@ listRoutes.delete('/lists/:id', async (c) => {
   const id = intId(c)
   const result = id && await c.env.DB.prepare('DELETE FROM lists WHERE id = ?').bind(id).run()
   if (!result || result.meta.changes === 0) return c.json({ error: 'Liste introuvable' }, 404)
+  await notifyList(c.env, id, c.req.header('X-Client-Id'))
   return c.body(null, 204)
 })
 
