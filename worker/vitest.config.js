@@ -14,7 +14,12 @@ export default defineConfig(async () => {
         compatibilityDate: '2026-06-01',
         d1Databases: ['DB'],
         durableObjects: { LIST_HUB: 'ListHub' },
-        bindings: { TEST_MIGRATIONS: migrations }
+        bindings: {
+          TEST_MIGRATIONS: migrations,
+          VAPID_PUBLIC_KEY: 'BTest_public_key_placeholder',
+          VAPID_PRIVATE_KEY: '{"kty":"EC","crv":"P-256","d":"test","x":"test","y":"test"}',
+          VAPID_SUBJECT: 'mailto:test@example.com'
+        }
       }
     })],
     test: {
