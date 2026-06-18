@@ -1,10 +1,13 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
-import { intId, serializeItem, notifyList } from './helpers.js'
+import { intId, serializeItem, notifyList, notifyPush } from './helpers.js'
 
 const nameSchema = z.string().trim().min(1).max(200)
 const quantitySchema = z.string().trim().max(50)
+
+// Récupère l'ExecutionContext de façon défensive (absent dans certains contextes de test).
+const safeCtx = (c) => { try { return c.executionCtx } catch { return { waitUntil() {} } } }
 
 export const itemRoutes = new Hono()
 
@@ -25,6 +28,7 @@ itemRoutes.post('/lists/:id/items', zValidator('json', z.object({
      RETURNING id, list_id, section_id, name, quantity, checked, position`
   ).bind(listId, section_id, name, quantity).first()
   await notifyList(c.env, listId, c.req.header('X-Client-Id'), { action: 'item_added', itemName: name })
+  notifyPush(c.env, safeCtx(c), listId, { action: 'item_added', itemName: name }, c.req.header('X-Device-Id'))
   return c.json(serializeItem(row), 201)
 })
 
@@ -61,6 +65,7 @@ itemRoutes.patch('/items/:id', zValidator('json', z.object({
     ? { action: 'item_checked' }
     : { action: 'item_updated', itemName: row.name }
   await notifyList(c.env, row.list_id, c.req.header('X-Client-Id'), detail)
+  if (!checkedOnly) notifyPush(c.env, safeCtx(c), row.list_id, detail, c.req.header('X-Device-Id'))
   return c.json(serializeItem(row))
 })
 
@@ -70,5 +75,6 @@ itemRoutes.delete('/items/:id', async (c) => {
   if (!item) return c.json({ error: 'Article introuvable' }, 404)
   await c.env.DB.prepare('DELETE FROM items WHERE id = ?').bind(id).run()
   await notifyList(c.env, item.list_id, c.req.header('X-Client-Id'), { action: 'item_deleted', itemName: item.name })
+  notifyPush(c.env, safeCtx(c), item.list_id, { action: 'item_deleted', itemName: item.name }, c.req.header('X-Device-Id'))
   return c.body(null, 204)
 })
