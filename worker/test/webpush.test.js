@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { b64urlToBytes, bytesToB64url, buildVapidAuth } from '../src/webpush.js'
+import { b64urlToBytes, bytesToB64url, buildVapidAuth, encryptPayload } from '../src/webpush.js'
 
 test('base64url round-trip', () => {
   const bytes = new Uint8Array([0, 1, 2, 250, 251, 252, 253, 254, 255])
@@ -38,4 +38,23 @@ test('buildVapidAuth produit un JWT ES256 vérifiable', async () => {
     new TextEncoder().encode(`${h}.${p}`)
   )
   expect(ok).toBe(true)
+})
+
+test('encryptPayload produit un corps aes128gcm bien formé', async () => {
+  // Le destinataire (UA) : paire ECDH + secret auth.
+  const ua = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])
+  const rawUaPub = new Uint8Array(await crypto.subtle.exportKey('raw', ua.publicKey))
+  const p256dh = bytesToB64url(rawUaPub)
+  const auth = bytesToB64url(crypto.getRandomValues(new Uint8Array(16)))
+
+  const { body, headers } = await encryptPayload('hello', { p256dh, auth })
+
+  expect(headers['Content-Encoding']).toBe('aes128gcm')
+  // En-tête aes128gcm : salt(16) + rs(4) + idlen(1) + keyid(65) = 86 octets,
+  // puis ciphertext = (plaintext 5 + délimiteur 1) + tag GCM 16 = 22 octets.
+  expect(body.length).toBe(86 + 22)
+  expect(body[16]).toBe(0x00) // rs (record size) octet de poids fort
+  expect(body[19]).toBe(0x00) // rs poids faible (4096 = 0x00001000)
+  expect(body[18]).toBe(0x10)
+  expect(body[20]).toBe(65)   // idlen = longueur de la clé publique serveur
 })
