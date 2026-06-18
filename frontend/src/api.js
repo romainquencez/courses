@@ -4,10 +4,26 @@ const BASE = import.meta.env.VITE_API_URL ?? ''
 // modifications reçues via WebSocket (anti-scintillement).
 export const clientId = crypto.randomUUID()
 
+// Identifiant STABLE de l'appareil (persisté), distinct du clientId par onglet.
+// Sert à exclure l'appareil émetteur des notifications push.
+export const deviceId = (() => {
+  let id = null
+  try {
+    id = localStorage.getItem('deviceId')
+    if (!id) { id = crypto.randomUUID(); localStorage.setItem('deviceId', id) }
+  } catch {
+    id = crypto.randomUUID()
+  }
+  return id
+})()
+
 async function request(method, path, body) {
   const headers = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (method !== 'GET') headers['X-Client-Id'] = clientId
+  if (method !== 'GET') {
+    headers['X-Client-Id'] = clientId
+    headers['X-Device-Id'] = deviceId
+  }
   const res = await fetch(`${BASE}/api${path}`, {
     method,
     headers,
