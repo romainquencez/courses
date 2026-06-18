@@ -63,3 +63,116 @@ test('ajouter un article diffuse un signal aux clients connectés', async () => 
   expect(msg.type).toBe('changed')
   expect(msg.clientId).toBe('tab-A')
 })
+
+test('ajout : broadcast action item_added avec le nom', async () => {
+  const createRes = await app.request('/api/lists', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Notif-add' })
+  }, env)
+  const list = await createRes.json()
+
+  const ws = await connectWs(list.id)
+  const received = new Promise((resolve) => {
+    ws.addEventListener('message', (e) => resolve(e.data))
+  })
+
+  await app.request(`/api/lists/${list.id}/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Client-Id': 'tab-A' },
+    body: JSON.stringify({ name: 'Lait' })
+  }, env)
+
+  const msg = JSON.parse(await received)
+  expect(msg.action).toBe('item_added')
+  expect(msg.itemName).toBe('Lait')
+})
+
+test('modification (name) : broadcast action item_updated avec le nom', async () => {
+  const createRes = await app.request('/api/lists', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Notif-update' })
+  }, env)
+  const list = await createRes.json()
+  const itemRes = await app.request(`/api/lists/${list.id}/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Pain' })
+  }, env)
+  const item = await itemRes.json()
+
+  const ws = await connectWs(list.id)
+  const received = new Promise((resolve) => {
+    ws.addEventListener('message', (e) => resolve(e.data))
+  })
+
+  await app.request(`/api/items/${item.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', 'X-Client-Id': 'tab-A' },
+    body: JSON.stringify({ name: 'Pain complet' })
+  }, env)
+
+  const msg = JSON.parse(await received)
+  expect(msg.action).toBe('item_updated')
+  expect(msg.itemName).toBe('Pain complet')
+})
+
+test('cocher seul : broadcast action item_checked sans nom', async () => {
+  const createRes = await app.request('/api/lists', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Notif-check' })
+  }, env)
+  const list = await createRes.json()
+  const itemRes = await app.request(`/api/lists/${list.id}/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Oeufs' })
+  }, env)
+  const item = await itemRes.json()
+
+  const ws = await connectWs(list.id)
+  const received = new Promise((resolve) => {
+    ws.addEventListener('message', (e) => resolve(e.data))
+  })
+
+  await app.request(`/api/items/${item.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', 'X-Client-Id': 'tab-A' },
+    body: JSON.stringify({ checked: true })
+  }, env)
+
+  const msg = JSON.parse(await received)
+  expect(msg.action).toBe('item_checked')
+  expect(msg.itemName).toBeNull()
+})
+
+test('suppression : broadcast action item_deleted avec le nom', async () => {
+  const createRes = await app.request('/api/lists', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Notif-delete' })
+  }, env)
+  const list = await createRes.json()
+  const itemRes = await app.request(`/api/lists/${list.id}/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Beurre' })
+  }, env)
+  const item = await itemRes.json()
+
+  const ws = await connectWs(list.id)
+  const received = new Promise((resolve) => {
+    ws.addEventListener('message', (e) => resolve(e.data))
+  })
+
+  await app.request(`/api/items/${item.id}`, {
+    method: 'DELETE',
+    headers: { 'X-Client-Id': 'tab-A' }
+  }, env)
+
+  const msg = JSON.parse(await received)
+  expect(msg.action).toBe('item_deleted')
+  expect(msg.itemName).toBe('Beurre')
+})
