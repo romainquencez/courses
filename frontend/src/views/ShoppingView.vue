@@ -34,7 +34,14 @@ async function load() {
 }
 
 onMounted(load)
-useListSync(listId, load)
+useListSync(listId, (msg) => {
+  load()
+  if (!msg) return // resync de reconnexion : pas de notif
+  if (msg.action === 'item_added') showToast(`🛒 ${msg.itemName} ajouté à la liste`)
+  else if (msg.action === 'item_updated') showToast(`✏️ ${msg.itemName} modifié`)
+  else if (msg.action === 'item_deleted') showToast(`🗑️ ${msg.itemName} supprimé`)
+  // item_checked / null : resync silencieux, pas de toast
+})
 
 const groups = computed(() => {
   if (!list.value) return []
