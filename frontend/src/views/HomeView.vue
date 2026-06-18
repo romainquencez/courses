@@ -4,8 +4,26 @@ import { useRouter } from 'vue-router'
 import { api } from '../api.js'
 import { showToast } from '../composables/useToast.js'
 import SheetModal from '../components/SheetModal.vue'
+import { usePush } from '../composables/usePush.js'
 
 const router = useRouter()
+const push = usePush()
+onMounted(() => { push.refresh() })
+
+async function toggleNotifications() {
+  try {
+    if (push.enabled.value) {
+      await push.disable()
+      showToast('🔕 Notifications désactivées')
+    } else {
+      await push.enable()
+      if (push.permission.value === 'granted') showToast('🔔 Notifications activées')
+      else showToast('Autorisation refusée')
+    }
+  } catch {
+    showToast('Erreur, réessayez')
+  }
+}
 const lists = ref([])
 const loaded = ref(false)
 
@@ -89,6 +107,15 @@ function progress(list) {
   <div class="page">
     <header class="page-head">
       <h1 class="page-title">Mes <em>courses</em></h1>
+      <button
+        v-if="push.isSupported.value"
+        class="btn-round"
+        :aria-label="push.enabled.value ? 'Désactiver les notifications' : 'Activer les notifications'"
+        :disabled="push.busy.value"
+        @click="toggleNotifications"
+      >
+        {{ push.enabled.value ? '🔔' : '🔕' }}
+      </button>
       <button class="btn-round" aria-label="Gérer les rayons" @click="router.push('/rayons')">
         🗂️
       </button>
