@@ -24,7 +24,7 @@ itemRoutes.post('/lists/:id/items', zValidator('json', z.object({
              (SELECT coalesce(max(position), -1) + 1 FROM items WHERE list_id = ?1))
      RETURNING id, list_id, section_id, name, quantity, checked, position`
   ).bind(listId, section_id, name, quantity).first()
-  await notifyList(c.env, listId, c.req.header('X-Client-Id'))
+  await notifyList(c.env, listId, c.req.header('X-Client-Id'), { action: 'item_added', itemName: name })
   return c.json(serializeItem(row), 201)
 })
 
@@ -54,15 +54,21 @@ itemRoutes.patch('/items/:id', zValidator('json', z.object({
     id
   ).first()
   if (!row) return c.json({ error: 'Article introuvable' }, 404)
-  await notifyList(c.env, row.list_id, c.req.header('X-Client-Id'))
+  // checked seul (sans name/quantity/section_id) = cocher/décocher : resync sans notif.
+  const checkedOnly = checked !== undefined
+    && name === undefined && quantity === undefined && !Object.hasOwn(body, 'section_id')
+  const detail = checkedOnly
+    ? { action: 'item_checked' }
+    : { action: 'item_updated', itemName: row.name }
+  await notifyList(c.env, row.list_id, c.req.header('X-Client-Id'), detail)
   return c.json(serializeItem(row))
 })
 
 itemRoutes.delete('/items/:id', async (c) => {
   const id = intId(c)
-  const item = id && await c.env.DB.prepare('SELECT list_id FROM items WHERE id = ?').bind(id).first()
+  const item = id && await c.env.DB.prepare('SELECT list_id, name FROM items WHERE id = ?').bind(id).first()
   if (!item) return c.json({ error: 'Article introuvable' }, 404)
   await c.env.DB.prepare('DELETE FROM items WHERE id = ?').bind(id).run()
-  await notifyList(c.env, item.list_id, c.req.header('X-Client-Id'))
+  await notifyList(c.env, item.list_id, c.req.header('X-Client-Id'), { action: 'item_deleted', itemName: item.name })
   return c.body(null, 204)
 })

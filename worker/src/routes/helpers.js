@@ -8,10 +8,16 @@ export function intId(c) {
 
 // Diffuse un signal « la liste a changé » via le Durable Object de la liste.
 // Best-effort : ne doit JAMAIS faire échouer la mutation appelante.
-export async function notifyList(env, listId, clientId) {
+// detail = { action, itemName } enrichit le signal pour les notifications.
+export async function notifyList(env, listId, clientId, detail = {}) {
   try {
     const stub = env.LIST_HUB.getByName(String(listId))
-    await stub.broadcast({ type: 'changed', clientId: clientId ?? null })
+    await stub.broadcast({
+      type: 'changed',
+      clientId: clientId ?? null,
+      action: detail.action ?? null,
+      itemName: detail.itemName ?? null
+    })
   } catch {
     // Diffusion best-effort : on ignore toute erreur.
   }

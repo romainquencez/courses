@@ -1,8 +1,9 @@
 import { onMounted, onBeforeUnmount } from 'vue'
 import { clientId } from '../api.js'
 
-// Ouvre un WebSocket vers le Durable Object de la liste et appelle onChange()
-// quand un AUTRE client la modifie. Reconnexion automatique avec backoff.
+// Ouvre un WebSocket vers le Durable Object de la liste et appelle onChange(msg)
+// quand un AUTRE client la modifie. msg vaut undefined lors d'une resync de
+// reconnexion. Reconnexion automatique avec backoff.
 export function useListSync(listId, onChange) {
   let ws = null
   let retry = 0
@@ -32,7 +33,7 @@ export function useListSync(listId, onChange) {
       try {
         const msg = JSON.parse(event.data)
         // Ignore l'écho de ses propres modifications.
-        if (msg.clientId !== clientId) onChange()
+        if (msg.clientId !== clientId) onChange(msg)
       } catch {
         // Message illisible : on ignore.
       }
