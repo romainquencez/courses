@@ -13,11 +13,12 @@ function b64urlToUint8(s) {
 }
 
 async function apiPush(path, body) {
-  await fetch(`${import.meta.env.VITE_API_URL ?? ''}/api${path}`, {
+  const res = await fetch(`${import.meta.env.VITE_API_URL ?? ''}/api${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId },
     body: JSON.stringify(body)
   })
+  if (!res.ok) throw new Error('push api ' + res.status)
 }
 
 export function usePush() {

@@ -40,6 +40,85 @@ test('buildVapidAuth produit un JWT ES256 vérifiable', async () => {
   expect(ok).toBe(true)
 })
 
+test('encryptPayload : roundtrip – le payload chiffré est déchiffrable par le UA', async () => {
+  // ── 1. Générer la paire ECDH côté UA (destinataire) + auth secret ──────────
+  const uaKeys = await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']
+  )
+  const rawUaPub = new Uint8Array(await crypto.subtle.exportKey('raw', uaKeys.publicKey))
+  const p256dh = bytesToB64url(rawUaPub)
+  const authBytes = crypto.getRandomValues(new Uint8Array(16))
+  const auth = bytesToB64url(authBytes)
+
+  // ── 2. Chiffrer ─────────────────────────────────────────────────────────────
+  const originalPayload = JSON.stringify({ hello: 'monde', n: 42 })
+  const { body } = await encryptPayload(originalPayload, { p256dh, auth })
+
+  // ── 3. Déchiffrer selon RFC 8291 / aes128gcm ─────────────────────────────────
+  // parse en-tête : salt(16) | rs(4) | idlen(1) | keyid(idlen)
+  const salt = body.slice(0, 16)
+  const idlen = body[20]
+  const asPublicRaw = body.slice(21, 21 + idlen)     // clé publique serveur éphémère
+  const ciphertext = body.slice(21 + idlen)
+
+  // ECDH : clé privée UA × clé publique AS éphémère → secret partagé 32 octets
+  const asPublicKey = await crypto.subtle.importKey(
+    'raw', asPublicRaw, { name: 'ECDH', namedCurve: 'P-256' }, false, []
+  )
+  const ecdhBits = new Uint8Array(
+    await crypto.subtle.deriveBits({ name: 'ECDH', public: asPublicKey }, uaKeys.privateKey, 256)
+  )
+
+  // IKM = HKDF(salt=authSecret, ikm=ecdh, info="WebPush: info\0" || ua_pub || as_pub, 32)
+  const enc = new TextEncoder()
+  const authInfo = new Uint8Array([
+    ...enc.encode('WebPush: info\0'),
+    ...rawUaPub,
+    ...asPublicRaw
+  ])
+  const ecdhKey = await crypto.subtle.importKey('raw', ecdhBits, 'HKDF', false, ['deriveBits'])
+  const ikmBits = await crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt: authBytes, info: authInfo },
+    ecdhKey,
+    256
+  )
+  const ikm = new Uint8Array(ikmBits)
+
+  // CEK = HKDF(salt, IKM, "Content-Encoding: aes128gcm\0", 16)
+  const ikmKey = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits'])
+  const cekBits = await crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode('Content-Encoding: aes128gcm\0') },
+    ikmKey,
+    128
+  )
+  const cek = new Uint8Array(cekBits)
+
+  // NONCE = HKDF(salt, IKM, "Content-Encoding: nonce\0", 12)
+  const ikmKey2 = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits'])
+  const nonceBits = await crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode('Content-Encoding: nonce\0') },
+    ikmKey2,
+    96
+  )
+  const nonce = new Uint8Array(nonceBits)
+
+  // AES-128-GCM decrypt
+  const cekCryptoKey = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['decrypt'])
+  const decryptedBuf = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: nonce, tagLength: 128 },
+    cekCryptoKey,
+    ciphertext
+  )
+  const decrypted = new Uint8Array(decryptedBuf)
+
+  // Retirer le délimiteur 0x02 (dernier octet du record)
+  expect(decrypted[decrypted.length - 1]).toBe(0x02)
+  const plaintext = new TextDecoder().decode(decrypted.slice(0, decrypted.length - 1))
+
+  // Vérifier l'égalité du payload
+  expect(JSON.parse(plaintext)).toEqual({ hello: 'monde', n: 42 })
+})
+
 test('encryptPayload produit un corps aes128gcm bien formé', async () => {
   // Le destinataire (UA) : paire ECDH + secret auth.
   const ua = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])
