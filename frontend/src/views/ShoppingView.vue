@@ -316,24 +316,9 @@ onBeforeUnmount(cancelPress)
   position: relative;
 }
 
-/* Rature animée au coché */
-.shop-name::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  height: 2px;
-  width: 0;
-  background: var(--ink-faint);
-  transition: width 0.3s cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-
 .shop-row.done .shop-name {
   color: var(--ink-faint);
-}
-
-.shop-row.done .shop-name::after {
-  width: 100%;
+  text-decoration: line-through;
 }
 
 .shop-qty {
