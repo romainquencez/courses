@@ -59,6 +59,7 @@ function defaultName() {
 async function openCreate() {
   newName.value = defaultName()
   selectedProducts.value = []
+  popular.value = []
   creating.value = true
   try {
     popular.value = await api.products.popular()
@@ -84,8 +85,12 @@ function isSelected(p) {
 async function create() {
   if (!newName.value.trim()) return
   const list = await api.lists.create(newName.value.trim())
-  for (const p of selectedProducts.value) {
-    await api.items.create(list.id, { name: p.name, section_id: p.section_id ?? null })
+  try {
+    for (const p of selectedProducts.value) {
+      await api.items.create(list.id, { name: p.name, section_id: p.section_id ?? null })
+    }
+  } catch {
+    showToast('Certains produits n\'ont pas été ajoutés')
   }
   creating.value = false
   router.push(`/lists/${list.id}`)
