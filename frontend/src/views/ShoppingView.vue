@@ -173,17 +173,22 @@ onBeforeUnmount(cancelPress)
     <template v-for="group in groups" :key="group.name">
       <h3 class="section-label">{{ group.name }}</h3>
       <div class="card">
-        <button
+        <div
           v-for="item in group.items"
           :key="item.id"
           class="shop-row"
           :class="{ done: item.checked }"
-          @click="toggle(item)"
         >
-          <CheckToggle :on="item.checked" />
+          <button
+            class="check-btn"
+            :aria-label="item.checked ? `Décocher ${item.name}` : `Cocher ${item.name}`"
+            @click="toggle(item)"
+          >
+            <CheckToggle :on="item.checked" />
+          </button>
           <span class="shop-name">{{ item.name }}</span>
           <span v-if="item.quantity" class="shop-qty">{{ item.quantity }}</span>
-        </button>
+        </div>
       </div>
     </template>
 
@@ -303,7 +308,17 @@ onBeforeUnmount(cancelPress)
   border-bottom: none;
 }
 
-.shop-row:active {
+/* Seule la coche bascule l'état : grande zone tactile, pleine hauteur de ligne */
+.check-btn {
+  display: flex;
+  align-items: center;
+  margin: -12px 0;
+  padding: 12px 6px 12px 0;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.check-btn:active {
   background: var(--green-soft);
 }
 
