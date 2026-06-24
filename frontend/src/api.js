@@ -57,5 +57,8 @@ export const api = {
     create: (listId, data) => request('POST', `/lists/${listId}/items`, data),
     update: (id, data) => request('PATCH', `/items/${id}`, data),
     remove: (id) => request('DELETE', `/items/${id}`)
+  },
+  products: {
+    popular: () => request('GET', '/products/popular')
   }
 }
