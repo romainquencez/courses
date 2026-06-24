@@ -29,6 +29,8 @@ const loaded = ref(false)
 
 const creating = ref(false)
 const newName = ref('')
+const popular = ref([])
+const selectedProducts = ref([])
 const menuList = ref(null)
 const renaming = ref(false)
 const renameValue = ref('')
@@ -54,14 +56,37 @@ function defaultName() {
   return `Courses du ${d}`
 }
 
-function openCreate() {
+async function openCreate() {
   newName.value = defaultName()
+  selectedProducts.value = []
   creating.value = true
+  try {
+    popular.value = await api.products.popular()
+  } catch {
+    popular.value = []
+  }
+}
+
+function toggleProduct(p) {
+  const i = selectedProducts.value.findIndex(
+    (x) => x.name.trim().toLowerCase() === p.name.trim().toLowerCase()
+  )
+  if (i === -1) selectedProducts.value.push(p)
+  else selectedProducts.value.splice(i, 1)
+}
+
+function isSelected(p) {
+  return selectedProducts.value.some(
+    (x) => x.name.trim().toLowerCase() === p.name.trim().toLowerCase()
+  )
 }
 
 async function create() {
   if (!newName.value.trim()) return
   const list = await api.lists.create(newName.value.trim())
+  for (const p of selectedProducts.value) {
+    await api.items.create(list.id, { name: p.name, section_id: p.section_id ?? null })
+  }
   creating.value = false
   router.push(`/lists/${list.id}`)
 }
@@ -166,6 +191,21 @@ function progress(list) {
       <div class="field">
         <label for="new-list-name">Nom de la liste</label>
         <input id="new-list-name" v-model="newName" autocomplete="off" @keyup.enter="create" />
+      </div>
+      <div v-if="popular.length" class="suggest">
+        <p class="suggest-label">Produits fréquents</p>
+        <div class="suggest-chips">
+          <button
+            v-for="p in popular"
+            :key="p.name"
+            type="button"
+            class="chip"
+            :class="{ 'is-on': isSelected(p) }"
+            @click="toggleProduct(p)"
+          >
+            {{ p.name }}
+          </button>
+        </div>
       </div>
       <div class="sheet-actions">
         <button class="btn-cancel" @click="creating = false">Annuler</button>
@@ -273,5 +313,43 @@ function progress(list) {
   font-size: 15px;
   line-height: 1.5;
   padding: 4px 4px 8px;
+}
+
+.suggest {
+  margin-bottom: 16px;
+}
+
+.suggest-label {
+  color: var(--ink-soft);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.suggest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.chip {
+  padding: 8px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 14px;
+  font-weight: 500;
+  transition: transform 0.12s, background 0.15s, border-color 0.15s;
+}
+
+.chip:active {
+  transform: scale(0.94);
+}
+
+.chip.is-on {
+  background: var(--green-soft);
+  border-color: var(--green);
+  color: var(--green-deep);
 }
 </style>
