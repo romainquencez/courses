@@ -20,6 +20,27 @@ listRoutes.get('/lists', async (c) => {
   return c.json(results)
 })
 
+listRoutes.get('/products/popular', async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT
+       (SELECT i2.name FROM items i2
+          WHERE lower(trim(i2.name)) = g.norm
+          ORDER BY i2.id DESC LIMIT 1) AS name,
+       (SELECT i3.section_id FROM items i3
+          WHERE lower(trim(i3.name)) = g.norm AND i3.section_id IS NOT NULL
+          GROUP BY i3.section_id ORDER BY count(*) DESC LIMIT 1) AS section_id,
+       g.list_count
+     FROM (
+       SELECT lower(trim(name)) AS norm, count(DISTINCT list_id) AS list_count
+       FROM items
+       GROUP BY norm
+     ) g
+     ORDER BY g.list_count DESC, name
+     LIMIT 30`
+  ).all()
+  return c.json(results)
+})
+
 listRoutes.post('/lists', zValidator('json', z.object({ name: nameSchema })), async (c) => {
   const { name } = c.req.valid('json')
   const row = await c.env.DB.prepare(
