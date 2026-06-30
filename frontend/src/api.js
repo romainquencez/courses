@@ -60,5 +60,6 @@ export const api = {
   },
   products: {
     popular: () => request('GET', '/products/popular')
-  }
+  },
+  version: () => request('GET', '/version')
 }

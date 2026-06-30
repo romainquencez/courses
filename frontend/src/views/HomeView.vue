@@ -27,6 +27,16 @@ async function toggleNotifications() {
 const lists = ref([])
 const loaded = ref(false)
 
+const version = ref(null)
+onMounted(async () => {
+  try {
+    const v = await api.version()
+    version.value = v.id || null
+  } catch {
+    version.value = null
+  }
+})
+
 const creating = ref(false)
 const newName = ref('')
 const popular = ref([])
@@ -190,6 +200,8 @@ function progress(list) {
     <div class="bottom-bar">
       <button class="btn-primary" @click="openCreate">＋ Nouvelle liste</button>
     </div>
+
+    <p v-if="version" class="app-version" :title="version">v: {{ version.slice(0, 8) }}</p>
 
     <!-- Création -->
     <SheetModal v-if="creating" title="Nouvelle liste" @close="creating = false">
@@ -356,5 +368,14 @@ function progress(list) {
   background: var(--green-soft);
   border-color: var(--green);
   color: var(--green-deep);
+}
+
+.app-version {
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 11px;
+  opacity: 0.5;
+  margin-top: 12px;
+  letter-spacing: 0.02em;
 }
 </style>
