@@ -32,6 +32,16 @@
 	"migrations": [
 		{ "tag": "v1", "new_sqlite_classes": ["ListHub"] }
 	],
+	// Expose l'id de version du déploiement (généré par Cloudflare au deploy)
+	// via env.CF_VERSION_METADATA ({ id, tag, timestamp }).
+	"version_metadata": { "binding": "CF_VERSION_METADATA" },
+	"vars": {
+		// Clé publique VAPID générée par « node scripts/generate-vapid-keys.mjs ».
+		// À remplacer par la vraie clé avant le premier déploiement.
+		// La clé privée NE doit PAS figurer ici : « wrangler secret put VAPID_PRIVATE_KEY ».
+		"VAPID_PUBLIC_KEY": "BD12CKjSu7CeM8tUSEzOg5YCuyg1bxeK62DvgFzzrujiNm01o0d_uL2ACDJZ6AN0jFE2zsZ1XtSKFtNMHSKU_EI",
+		"VAPID_SUBJECT": "https://courses.mois-resoudre00.workers.dev"
+	},
 	"observability": {
 		"enabled": true
 	}
