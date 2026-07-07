@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api.js'
 import { useListSync } from '../composables/useListSync.js'
 import { showToast } from '../composables/useToast.js'
+import { formatCents } from '../price.js'
 import CheckToggle from '../components/CheckToggle.vue'
 
 const route = useRoute()
@@ -188,6 +189,7 @@ onBeforeUnmount(cancelPress)
           </button>
           <span class="shop-name">{{ item.name }}</span>
           <span v-if="item.quantity" class="shop-qty">{{ item.quantity }}</span>
+          <span v-if="item.price_cents != null" class="shop-price">{{ formatCents(item.price_cents) }}</span>
         </div>
       </div>
     </template>
@@ -347,6 +349,18 @@ onBeforeUnmount(cancelPress)
 }
 
 .shop-row.done .shop-qty {
+  opacity: 0.5;
+}
+
+.shop-price {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.shop-row.done .shop-price {
   opacity: 0.5;
 }
 </style>

@@ -57,7 +57,7 @@ listRoutes.get('/lists/:id', async (c) => {
   if (!list) return c.json({ error: 'Liste introuvable' }, 404)
 
   const { results } = await c.env.DB.prepare(
-    `SELECT i.id, i.name, i.quantity, i.checked, i.position,
+    `SELECT i.id, i.name, i.quantity, i.checked, i.position, i.price_cents,
             i.section_id, s.name AS section_name, coalesce(s.position, 9999) AS section_position
      FROM items i
      LEFT JOIN sections s ON s.id = i.section_id
@@ -107,8 +107,8 @@ listRoutes.post('/lists/:id/duplicate', zValidator('json', z.object({
   const results = await db.batch([
     db.prepare('INSERT INTO lists (name) VALUES (?)').bind(newName),
     db.prepare(
-      `INSERT INTO items (list_id, section_id, name, quantity, checked, position)
-       SELECT (SELECT max(id) FROM lists), section_id, name, quantity, 0, position
+      `INSERT INTO items (list_id, section_id, name, quantity, checked, position, price_cents)
+       SELECT (SELECT max(id) FROM lists), section_id, name, quantity, 0, position, price_cents
        FROM items WHERE list_id = ?`
     ).bind(source.id),
     db.prepare('SELECT id, name, created_at FROM lists ORDER BY id DESC LIMIT 1')

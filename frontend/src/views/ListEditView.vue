@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api.js'
 import { useListSync } from '../composables/useListSync.js'
 import { showToast } from '../composables/useToast.js'
+import { parsePriceToCents, formatCents, centsToInput } from '../price.js'
 import SheetModal from '../components/SheetModal.vue'
 
 const route = useRoute()
@@ -15,12 +16,14 @@ const sections = ref([])
 
 const newItemName = ref('')
 const newItemQty = ref('')
+const newItemPrice = ref('')
 const newItemSection = ref(null)
 const nameInput = ref(null)
 
 const editingItem = ref(null)
 const editName = ref('')
 const editQty = ref('')
+const editPrice = ref('')
 const editSection = ref(null)
 
 async function load() {
@@ -54,16 +57,25 @@ const groups = computed(() => {
   return [...map.values()]
 })
 
+// Total des prix saisis ; null si aucun article n'a de prix.
+const totalCents = computed(() => {
+  const priced = list.value?.items.filter((i) => i.price_cents != null) ?? []
+  if (priced.length === 0) return null
+  return priced.reduce((sum, i) => sum + i.price_cents, 0)
+})
+
 async function addItem() {
   const name = newItemName.value.trim()
   if (!name) return
   await api.items.create(listId, {
     name,
     quantity: newItemQty.value.trim(),
-    section_id: newItemSection.value
+    section_id: newItemSection.value,
+    price_cents: parsePriceToCents(newItemPrice.value)
   })
   newItemName.value = ''
   newItemQty.value = ''
+  newItemPrice.value = ''
   nameInput.value?.focus()
   await load()
 }
@@ -72,6 +84,7 @@ function openEdit(item) {
   editingItem.value = item
   editName.value = item.name
   editQty.value = item.quantity
+  editPrice.value = centsToInput(item.price_cents)
   editSection.value = item.section_id
 }
 
@@ -80,7 +93,8 @@ async function saveEdit() {
   await api.items.update(editingItem.value.id, {
     name: editName.value.trim(),
     quantity: editQty.value.trim(),
-    section_id: editSection.value
+    section_id: editSection.value,
+    price_cents: parsePriceToCents(editPrice.value)
   })
   editingItem.value = null
   await load()
@@ -121,6 +135,13 @@ async function removeItem() {
           <option :value="null">Sans rayon</option>
           <option v-for="s in sections" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
+        <input
+          v-model="newItemPrice"
+          class="price"
+          placeholder="Prix €"
+          inputmode="decimal"
+          autocomplete="off"
+        />
         <button type="submit" class="add-btn" aria-label="Ajouter">＋</button>
       </div>
     </form>
@@ -141,10 +162,16 @@ async function removeItem() {
         >
           <span class="item-name" :class="{ done: item.checked }">{{ item.name }}</span>
           <span v-if="item.quantity" class="item-qty">{{ item.quantity }}</span>
+          <span v-if="item.price_cents != null" class="item-price">{{ formatCents(item.price_cents) }}</span>
           <span class="item-chevron">›</span>
         </button>
       </div>
     </template>
+
+    <div v-if="totalCents !== null" class="card total-row">
+      <span class="total-label">Total</span>
+      <span class="total-amount">{{ formatCents(totalCents) }}</span>
+    </div>
 
     <div class="bottom-bar">
       <button class="btn-primary" @click="router.push(`/lists/${listId}/courses`)">
@@ -161,6 +188,16 @@ async function removeItem() {
       <div class="field">
         <label for="edit-qty">Quantité</label>
         <input id="edit-qty" v-model="editQty" placeholder="ex. 2, 500 g…" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="edit-price">Prix (€)</label>
+        <input
+          id="edit-price"
+          v-model="editPrice"
+          placeholder="ex. 2,50"
+          inputmode="decimal"
+          autocomplete="off"
+        />
       </div>
       <div class="field">
         <label for="edit-section">Rayon</label>
@@ -212,6 +249,11 @@ async function removeItem() {
 
 .add-row .qty {
   flex: 0 0 76px;
+}
+
+.add-row .price {
+  flex: 0 0 84px;
+  font-family: var(--font-mono);
 }
 
 .add-btn {
@@ -268,5 +310,33 @@ async function removeItem() {
 .item-chevron {
   color: var(--ink-faint);
   font-size: 20px;
+}
+
+.item-price {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.total-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  margin-top: 10px;
+}
+
+.total-label {
+  font-weight: 600;
+}
+
+.total-amount {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--green-deep);
 }
 </style>

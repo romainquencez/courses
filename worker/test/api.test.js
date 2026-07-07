@@ -126,6 +126,44 @@ test('CRUD articles : ajout, cochage, compteurs, changement de rayon, suppressio
   expect(res.status).toBe(204)
 })
 
+test('prix optionnel : création, modification, effacement, exposition via GET', async () => {
+  const list = await (await call('POST', '/api/lists', { name: 'Avec prix' })).json()
+
+  // Création avec prix
+  let res = await call('POST', `/api/lists/${list.id}/items`, { name: 'Beurre', price_cents: 250 })
+  expect(res.status).toBe(201)
+  const beurre = await res.json()
+  expect(beurre.price_cents).toBe(250)
+
+  // Création sans prix → null
+  const sel = await (await call('POST', `/api/lists/${list.id}/items`, { name: 'Sel' })).json()
+  expect(sel.price_cents).toBe(null)
+
+  // Modification du prix
+  res = await call('PATCH', `/api/items/${beurre.id}`, { price_cents: 310 })
+  expect(res.status).toBe(200)
+  expect((await res.json()).price_cents).toBe(310)
+
+  // Un PATCH sans price_cents ne touche pas le prix
+  res = await call('PATCH', `/api/items/${beurre.id}`, { checked: true })
+  expect((await res.json()).price_cents).toBe(310)
+
+  // Effacement du prix (null explicite)
+  res = await call('PATCH', `/api/items/${beurre.id}`, { price_cents: null })
+  expect((await res.json()).price_cents).toBe(null)
+
+  // GET liste expose price_cents sur chaque article
+  const detail = await (await call('GET', `/api/lists/${list.id}`)).json()
+  const found = detail.items.find((i) => i.id === sel.id)
+  expect(found.price_cents).toBe(null)
+
+  // Prix négatif ou non entier refusé
+  res = await call('POST', `/api/lists/${list.id}/items`, { name: 'KO', price_cents: -1 })
+  expect(res.status).toBe(400)
+  res = await call('PATCH', `/api/items/${sel.id}`, { price_cents: 1.5 })
+  expect(res.status).toBe(400)
+})
+
 test('404 sur les articles inexistants', async () => {
   let res = await call('PATCH', '/api/items/99999', { name: 'x' })
   expect(res.status).toBe(404)
@@ -150,9 +188,9 @@ test(`la suppression d’un rayon conserve les articles (section_id null)`, asyn
   expect(found.section_id).toBe(null)
 })
 
-test('la duplication copie les articles décochés', async () => {
+test('la duplication copie les articles décochés (avec leur prix)', async () => {
   const list = await (await call('POST', '/api/lists', { name: 'Originale' })).json()
-  await call('POST', `/api/lists/${list.id}/items`, { name: 'Pain' })
+  await call('POST', `/api/lists/${list.id}/items`, { name: 'Pain', price_cents: 120 })
   const lait = await (await call('POST', `/api/lists/${list.id}/items`, { name: 'Lait' })).json()
   await call('PATCH', `/api/items/${lait.id}`, { checked: true })
 
@@ -166,6 +204,8 @@ test('la duplication copie les articles décochés', async () => {
   const items = (await res.json()).items
   expect(items.length).toBe(2)
   expect(items.every((i) => i.checked === false)).toBe(true)
+  expect(items.find((i) => i.name === 'Pain').price_cents).toBe(120)
+  expect(items.find((i) => i.name === 'Lait').price_cents).toBe(null)
 })
 
 test('la duplication accepte un nom personnalisé et 404 sur liste inconnue', async () => {
