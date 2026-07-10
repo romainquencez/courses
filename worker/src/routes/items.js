@@ -28,6 +28,7 @@ itemRoutes.post('/lists/:id/items', zValidator('json', z.object({
 
   const { product_id, name, quantity = '', section_id = null, price_cents = null } = c.req.valid('json')
   let productId
+  // Si product_id et name sont fournis ensemble, product_id est prioritaire : les autres champs produit sont ignorés.
   if (product_id !== undefined) {
     const product = await c.env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(product_id).first()
     if (!product) return c.json({ error: 'Produit introuvable' }, 404)
@@ -42,6 +43,8 @@ itemRoutes.post('/lists/:id/items', zValidator('json', z.object({
      RETURNING id`
   ).bind(listId, productId, quantity).first()
   const row = await c.env.DB.prepare(`${ITEM_SELECT} WHERE i.id = ?`).bind(inserted.id).first()
+  // Le produit peut avoir disparu entre l'INSERT et ce re-SELECT (ex. fusion concurrente).
+  if (!row) return c.json({ error: 'Produit introuvable' }, 404)
   await notifyList(c.env, listId, c.req.header('X-Client-Id'), { action: 'item_added', itemName: row.name })
   notifyPush(c.env, safeCtx(c), listId, { action: 'item_added', itemName: row.name }, c.req.header('X-Device-Id'))
   return c.json(serializeItem(row), 201)
@@ -50,7 +53,8 @@ itemRoutes.post('/lists/:id/items', zValidator('json', z.object({
 itemRoutes.patch('/items/:id', zValidator('json', z.object({
   quantity: quantitySchema.optional(),
   checked: z.boolean().optional()
-})), async (c) => {
+  // .strict() : un ancien front envoyant encore name/section_id/price_cents doit recevoir 400, pas une prise en compte partielle silencieuse.
+}).strict()), async (c) => {
   const id = intId(c)
   const { quantity, checked } = c.req.valid('json')
   const updated = id && await c.env.DB.prepare(
@@ -66,6 +70,8 @@ itemRoutes.patch('/items/:id', zValidator('json', z.object({
   ).first()
   if (!updated) return c.json({ error: 'Article introuvable' }, 404)
   const row = await c.env.DB.prepare(`${ITEM_SELECT} WHERE i.id = ?`).bind(id).first()
+  // Item ou produit disparu entre l'UPDATE et ce re-SELECT (ex. fusion concurrente).
+  if (!row) return c.json({ error: 'Article introuvable' }, 404)
   // checked seul (sans quantity) = cocher/décocher : resync sans notif.
   const checkedOnly = checked !== undefined && quantity === undefined
   const detail = checkedOnly

@@ -32,21 +32,15 @@ productRoutes.patch('/products/:id', zValidator('json', z.object({
 
   const body = c.req.valid('json')
   let targetId = id
+  let existing = null
   if (body.name !== undefined) {
-    const existing = await c.env.DB.prepare(
+    existing = await c.env.DB.prepare(
       'SELECT id FROM products WHERE lower(trim(name)) = lower(trim(?)) AND id != ?'
     ).bind(body.name, id).first()
-    if (existing) {
-      // Fusion : les articles sont rattachés au produit cible, le doublon disparaît.
-      await c.env.DB.batch([
-        c.env.DB.prepare('UPDATE items SET product_id = ? WHERE product_id = ?').bind(existing.id, id),
-        c.env.DB.prepare('DELETE FROM products WHERE id = ?').bind(id)
-      ])
-      targetId = existing.id
-    }
+    if (existing) targetId = existing.id
   }
 
-  const row = await c.env.DB.prepare(
+  const updateStatement = c.env.DB.prepare(
     `UPDATE products SET
        name = coalesce(?1, name),
        section_id = CASE WHEN ?2 THEN ?3 ELSE section_id END,
@@ -60,6 +54,19 @@ productRoutes.patch('/products/:id', zValidator('json', z.object({
     Object.hasOwn(body, 'price_cents') ? 1 : 0,
     body.price_cents ?? null,
     targetId
-  ).first()
+  )
+
+  if (existing) {
+    // Fusion : les articles sont rattachés au produit cible, le doublon disparaît et les
+    // champs sont appliqués dans le même batch pour que l'ensemble reste atomique.
+    const results = await c.env.DB.batch([
+      c.env.DB.prepare('UPDATE items SET product_id = ? WHERE product_id = ?').bind(existing.id, id),
+      c.env.DB.prepare('DELETE FROM products WHERE id = ?').bind(id),
+      updateStatement
+    ])
+    return c.json(results[2].results[0])
+  }
+
+  const row = await updateStatement.first()
   return c.json(row)
 })

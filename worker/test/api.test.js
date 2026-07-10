@@ -168,6 +168,13 @@ test('prix optionnel : création, modification, effacement, exposition via GET',
   expect(res.status).toBe(400)
 })
 
+test('PATCH /api/items rejette les clés produit (ancien contrat)', async () => {
+  const list = await (await call('POST', '/api/lists', { name: 'Strict' })).json()
+  const item = await (await call('POST', `/api/lists/${list.id}/items`, { name: 'Vieux client' })).json()
+  const res = await call('PATCH', `/api/items/${item.id}`, { name: 'Nouveau nom' })
+  expect(res.status).toBe(400)
+})
+
 test('404 sur les articles inexistants', async () => {
   let res = await call('PATCH', '/api/items/99999', { checked: true })
   expect(res.status).toBe(404)
