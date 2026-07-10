@@ -96,6 +96,7 @@ test('CRUD articles : ajout, cochage, compteurs, changement de rayon, suppressio
   const item = await res.json()
   expect(item.checked).toBe(false)
   expect(item.position).toBe(0)
+  expect(item.product_id).toBeTruthy()
 
   res = await call('POST', `/api/lists/${list.id}/items`, { name: 'Lessive' })
   expect(res.status).toBe(201)
@@ -116,7 +117,10 @@ test('CRUD articles : ajout, cochage, compteurs, changement de rayon, suppressio
   expect(summary.total_items).toBe(2)
   expect(summary.checked_items).toBe(1)
 
-  res = await call('PATCH', `/api/items/${item.id}`, { section_id: sections[1].id, quantity: '2 kg' })
+  // Le rayon vit désormais sur le produit ; la quantité reste sur l'article.
+  res = await call('PATCH', `/api/products/${item.product_id}`, { section_id: sections[1].id })
+  expect(res.status).toBe(200)
+  res = await call('PATCH', `/api/items/${item.id}`, { quantity: '2 kg' })
   const moved = await res.json()
   expect(moved.section_id).toBe(sections[1].id)
   expect(moved.quantity).toBe('2 kg')
@@ -129,7 +133,7 @@ test('CRUD articles : ajout, cochage, compteurs, changement de rayon, suppressio
 test('prix optionnel : création, modification, effacement, exposition via GET', async () => {
   const list = await (await call('POST', '/api/lists', { name: 'Avec prix' })).json()
 
-  // Création avec prix
+  // Création avec prix (porté par le produit)
   let res = await call('POST', `/api/lists/${list.id}/items`, { name: 'Beurre', price_cents: 250 })
   expect(res.status).toBe(201)
   const beurre = await res.json()
@@ -139,17 +143,17 @@ test('prix optionnel : création, modification, effacement, exposition via GET',
   const sel = await (await call('POST', `/api/lists/${list.id}/items`, { name: 'Sel' })).json()
   expect(sel.price_cents).toBe(null)
 
-  // Modification du prix
-  res = await call('PATCH', `/api/items/${beurre.id}`, { price_cents: 310 })
+  // Modification du prix via le produit
+  res = await call('PATCH', `/api/products/${beurre.product_id}`, { price_cents: 310 })
   expect(res.status).toBe(200)
   expect((await res.json()).price_cents).toBe(310)
 
-  // Un PATCH sans price_cents ne touche pas le prix
+  // Un PATCH d'article ne touche pas le prix
   res = await call('PATCH', `/api/items/${beurre.id}`, { checked: true })
   expect((await res.json()).price_cents).toBe(310)
 
   // Effacement du prix (null explicite)
-  res = await call('PATCH', `/api/items/${beurre.id}`, { price_cents: null })
+  res = await call('PATCH', `/api/products/${beurre.product_id}`, { price_cents: null })
   expect((await res.json()).price_cents).toBe(null)
 
   // GET liste expose price_cents sur chaque article
@@ -160,12 +164,12 @@ test('prix optionnel : création, modification, effacement, exposition via GET',
   // Prix négatif ou non entier refusé
   res = await call('POST', `/api/lists/${list.id}/items`, { name: 'KO', price_cents: -1 })
   expect(res.status).toBe(400)
-  res = await call('PATCH', `/api/items/${sel.id}`, { price_cents: 1.5 })
+  res = await call('PATCH', `/api/products/${sel.product_id}`, { price_cents: 1.5 })
   expect(res.status).toBe(400)
 })
 
 test('404 sur les articles inexistants', async () => {
-  let res = await call('PATCH', '/api/items/99999', { name: 'x' })
+  let res = await call('PATCH', '/api/items/99999', { checked: true })
   expect(res.status).toBe(404)
   res = await call('DELETE', '/api/items/99999')
   expect(res.status).toBe(404)

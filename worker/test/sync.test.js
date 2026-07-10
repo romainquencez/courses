@@ -88,7 +88,7 @@ test('ajout : broadcast action item_added avec le nom', async () => {
   expect(msg.itemName).toBe('Lait')
 })
 
-test('modification (name) : broadcast action item_updated avec le nom', async () => {
+test('modification (quantity) : broadcast action item_updated avec le nom', async () => {
   const createRes = await app.request('/api/lists', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -110,15 +110,15 @@ test('modification (name) : broadcast action item_updated avec le nom', async ()
   await app.request(`/api/items/${item.id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', 'X-Client-Id': 'tab-A' },
-    body: JSON.stringify({ name: 'Pain complet' })
+    body: JSON.stringify({ quantity: '2' })
   }, env)
 
   const msg = JSON.parse(await received)
   expect(msg.action).toBe('item_updated')
-  expect(msg.itemName).toBe('Pain complet')
+  expect(msg.itemName).toBe('Pain')
 })
 
-test('PATCH mixte checked+name : broadcast action item_updated avec le nom', async () => {
+test('PATCH mixte checked+quantity : broadcast action item_updated avec le nom', async () => {
   const createRes = await app.request('/api/lists', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -140,12 +140,12 @@ test('PATCH mixte checked+name : broadcast action item_updated avec le nom', asy
   await app.request(`/api/items/${item.id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', 'X-Client-Id': 'tab-A' },
-    body: JSON.stringify({ checked: true, name: 'Pain de mie' })
+    body: JSON.stringify({ checked: true, quantity: '2' })
   }, env)
 
   const msg = JSON.parse(await received)
   expect(msg.action).toBe('item_updated')
-  expect(msg.itemName).toBe('Pain de mie')
+  expect(msg.itemName).toBe('Pain')
 })
 
 test('cocher seul : broadcast action item_checked sans nom', async () => {

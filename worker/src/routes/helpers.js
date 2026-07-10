@@ -61,3 +61,26 @@ export async function notifyList(env, listId, clientId, detail = {}) {
     // Diffusion best-effort : on ignore toute erreur.
   }
 }
+
+// SELECT commun d'un item : le nom, le rayon et le prix proviennent du produit.
+export const ITEM_SELECT = `
+  SELECT i.id, i.list_id, i.product_id, i.quantity, i.checked, i.position,
+         p.name, p.section_id, p.price_cents,
+         s.name AS section_name, coalesce(s.position, 9999) AS section_position
+  FROM items i
+  JOIN products p ON p.id = i.product_id
+  LEFT JOIN sections s ON s.id = p.section_id`
+
+// Rapprochement insensible à la casse et aux espaces. Le rayon et le prix
+// fournis ne s'appliquent qu'à un produit nouvellement créé : un ajout ne
+// modifie jamais un produit existant.
+export async function findOrCreateProduct(db, name, sectionId = null, priceCents = null) {
+  const existing = await db.prepare(
+    'SELECT id FROM products WHERE lower(trim(name)) = lower(trim(?))'
+  ).bind(name).first()
+  if (existing) return existing.id
+  const row = await db.prepare(
+    'INSERT INTO products (name, section_id, price_cents) VALUES (?, ?, ?) RETURNING id'
+  ).bind(name, sectionId, priceCents).first()
+  return row.id
+}

@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
-import { intId, serializeItem, notifyList } from './helpers.js'
+import { intId, serializeItem, notifyList, ITEM_SELECT } from './helpers.js'
 
 const nameSchema = z.string().trim().min(1).max(200)
 
@@ -22,20 +22,11 @@ listRoutes.get('/lists', async (c) => {
 
 listRoutes.get('/products/popular', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT
-       (SELECT i2.name FROM items i2
-          WHERE lower(trim(i2.name)) = g.norm
-          ORDER BY i2.id DESC LIMIT 1) AS name,
-       (SELECT i3.section_id FROM items i3
-          WHERE lower(trim(i3.name)) = g.norm AND i3.section_id IS NOT NULL
-          GROUP BY i3.section_id ORDER BY count(*) DESC LIMIT 1) AS section_id,
-       g.list_count
-     FROM (
-       SELECT lower(trim(name)) AS norm, count(DISTINCT list_id) AS list_count
-       FROM items
-       GROUP BY norm
-     ) g
-     ORDER BY g.list_count DESC, name
+    `SELECT p.id, p.name, p.section_id, count(DISTINCT i.list_id) AS list_count
+     FROM products p
+     LEFT JOIN items i ON i.product_id = p.id
+     GROUP BY p.id
+     ORDER BY list_count DESC, p.name COLLATE NOCASE
      LIMIT 30`
   ).all()
   return c.json(results)
@@ -57,12 +48,9 @@ listRoutes.get('/lists/:id', async (c) => {
   if (!list) return c.json({ error: 'Liste introuvable' }, 404)
 
   const { results } = await c.env.DB.prepare(
-    `SELECT i.id, i.name, i.quantity, i.checked, i.position, i.price_cents,
-            i.section_id, s.name AS section_name, coalesce(s.position, 9999) AS section_position
-     FROM items i
-     LEFT JOIN sections s ON s.id = i.section_id
+    `${ITEM_SELECT}
      WHERE i.list_id = ?
-     ORDER BY coalesce(s.position, 9999), i.position, i.id`
+     ORDER BY section_position, i.position, i.id`
   ).bind(id).all()
   return c.json({ ...list, items: results.map(serializeItem) })
 })
@@ -107,8 +95,8 @@ listRoutes.post('/lists/:id/duplicate', zValidator('json', z.object({
   const results = await db.batch([
     db.prepare('INSERT INTO lists (name) VALUES (?)').bind(newName),
     db.prepare(
-      `INSERT INTO items (list_id, section_id, name, quantity, checked, position, price_cents)
-       SELECT (SELECT max(id) FROM lists), section_id, name, quantity, 0, position, price_cents
+      `INSERT INTO items (list_id, product_id, quantity, checked, position)
+       SELECT (SELECT max(id) FROM lists), product_id, quantity, 0, position
        FROM items WHERE list_id = ?`
     ).bind(source.id),
     db.prepare('SELECT id, name, created_at FROM lists ORDER BY id DESC LIMIT 1')

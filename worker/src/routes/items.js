@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
-import { intId, serializeItem, notifyList, notifyPush } from './helpers.js'
+import { intId, serializeItem, notifyList, notifyPush, ITEM_SELECT, findOrCreateProduct } from './helpers.js'
 
 const nameSchema = z.string().trim().min(1).max(200)
 const quantitySchema = z.string().trim().max(50)
@@ -24,51 +24,40 @@ itemRoutes.post('/lists/:id/items', zValidator('json', z.object({
   if (!list) return c.json({ error: 'Liste introuvable' }, 404)
 
   const { name, quantity = '', section_id = null, price_cents = null } = c.req.valid('json')
-  const row = await c.env.DB.prepare(
-    `INSERT INTO items (list_id, section_id, name, quantity, price_cents, position)
-     VALUES (?1, ?2, ?3, ?4, ?5,
+  const productId = await findOrCreateProduct(c.env.DB, name, section_id, price_cents)
+  const inserted = await c.env.DB.prepare(
+    `INSERT INTO items (list_id, product_id, quantity, position)
+     VALUES (?1, ?2, ?3,
              (SELECT coalesce(max(position), -1) + 1 FROM items WHERE list_id = ?1))
-     RETURNING id, list_id, section_id, name, quantity, checked, position, price_cents`
-  ).bind(listId, section_id, name, quantity, price_cents).first()
-  await notifyList(c.env, listId, c.req.header('X-Client-Id'), { action: 'item_added', itemName: name })
-  notifyPush(c.env, safeCtx(c), listId, { action: 'item_added', itemName: name }, c.req.header('X-Device-Id'))
+     RETURNING id`
+  ).bind(listId, productId, quantity).first()
+  const row = await c.env.DB.prepare(`${ITEM_SELECT} WHERE i.id = ?`).bind(inserted.id).first()
+  await notifyList(c.env, listId, c.req.header('X-Client-Id'), { action: 'item_added', itemName: row.name })
+  notifyPush(c.env, safeCtx(c), listId, { action: 'item_added', itemName: row.name }, c.req.header('X-Device-Id'))
   return c.json(serializeItem(row), 201)
 })
 
 itemRoutes.patch('/items/:id', zValidator('json', z.object({
-  name: nameSchema.optional(),
   quantity: quantitySchema.optional(),
-  section_id: z.number().int().nullable().optional(),
-  checked: z.boolean().optional(),
-  price_cents: priceSchema.optional()
+  checked: z.boolean().optional()
 })), async (c) => {
   const id = intId(c)
-  const body = c.req.valid('json')
-  const { name, quantity, section_id, checked, price_cents } = body
-  const row = id && await c.env.DB.prepare(
+  const { quantity, checked } = c.req.valid('json')
+  const updated = id && await c.env.DB.prepare(
     `UPDATE items SET
-       name = coalesce(?1, name),
-       quantity = coalesce(?2, quantity),
-       section_id = CASE WHEN ?3 THEN ?4 ELSE section_id END,
-       checked = coalesce(?5, checked),
-       price_cents = CASE WHEN ?6 THEN ?7 ELSE price_cents END
-     WHERE id = ?8
-     RETURNING id, list_id, section_id, name, quantity, checked, position, price_cents`
+       quantity = coalesce(?1, quantity),
+       checked = coalesce(?2, checked)
+     WHERE id = ?3
+     RETURNING id`
   ).bind(
-    name ?? null,
     quantity ?? null,
-    Object.hasOwn(body, 'section_id') ? 1 : 0,
-    section_id ?? null,
     checked === undefined ? null : Number(checked),
-    Object.hasOwn(body, 'price_cents') ? 1 : 0,
-    price_cents ?? null,
     id
   ).first()
-  if (!row) return c.json({ error: 'Article introuvable' }, 404)
-  // checked seul (sans name/quantity/section_id/price_cents) = cocher/décocher : resync sans notif.
-  const checkedOnly = checked !== undefined
-    && name === undefined && quantity === undefined
-    && !Object.hasOwn(body, 'section_id') && !Object.hasOwn(body, 'price_cents')
+  if (!updated) return c.json({ error: 'Article introuvable' }, 404)
+  const row = await c.env.DB.prepare(`${ITEM_SELECT} WHERE i.id = ?`).bind(id).first()
+  // checked seul (sans quantity) = cocher/décocher : resync sans notif.
+  const checkedOnly = checked !== undefined && quantity === undefined
   const detail = checkedOnly
     ? { action: 'item_checked' }
     : { action: 'item_updated', itemName: row.name }
@@ -79,7 +68,9 @@ itemRoutes.patch('/items/:id', zValidator('json', z.object({
 
 itemRoutes.delete('/items/:id', async (c) => {
   const id = intId(c)
-  const item = id && await c.env.DB.prepare('SELECT list_id, name FROM items WHERE id = ?').bind(id).first()
+  const item = id && await c.env.DB.prepare(
+    'SELECT i.list_id, p.name FROM items i JOIN products p ON p.id = i.product_id WHERE i.id = ?'
+  ).bind(id).first()
   if (!item) return c.json({ error: 'Article introuvable' }, 404)
   await c.env.DB.prepare('DELETE FROM items WHERE id = ?').bind(id).run()
   await notifyList(c.env, item.list_id, c.req.header('X-Client-Id'), { action: 'item_deleted', itemName: item.name })
