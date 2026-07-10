@@ -90,12 +90,14 @@ function openEdit(item) {
 
 async function saveEdit() {
   if (!editName.value.trim()) return
-  await api.items.update(editingItem.value.id, {
+  // Nom, rayon et prix vivent sur le produit (propagés à toutes les listes) ;
+  // seule la quantité est propre à l'article.
+  await api.products.update(editingItem.value.product_id, {
     name: editName.value.trim(),
-    quantity: editQty.value.trim(),
     section_id: editSection.value,
     price_cents: parsePriceToCents(editPrice.value)
   })
+  await api.items.update(editingItem.value.id, { quantity: editQty.value.trim() })
   editingItem.value = null
   await load()
 }

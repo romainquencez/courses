@@ -72,24 +72,20 @@ async function openCreate() {
   popular.value = []
   creating.value = true
   try {
-    popular.value = await api.products.popular()
+    popular.value = (await api.products.all()).slice(0, 30)
   } catch {
     popular.value = []
   }
 }
 
 function toggleProduct(p) {
-  const i = selectedProducts.value.findIndex(
-    (x) => x.name.trim().toLowerCase() === p.name.trim().toLowerCase()
-  )
+  const i = selectedProducts.value.findIndex((x) => x.id === p.id)
   if (i === -1) selectedProducts.value.push(p)
   else selectedProducts.value.splice(i, 1)
 }
 
 function isSelected(p) {
-  return selectedProducts.value.some(
-    (x) => x.name.trim().toLowerCase() === p.name.trim().toLowerCase()
-  )
+  return selectedProducts.value.some((x) => x.id === p.id)
 }
 
 async function create() {
@@ -97,7 +93,7 @@ async function create() {
   const list = await api.lists.create(newName.value.trim())
   try {
     for (const p of selectedProducts.value) {
-      await api.items.create(list.id, { name: p.name, section_id: p.section_id ?? null })
+      await api.items.create(list.id, { product_id: p.id })
     }
   } catch {
     showToast('Certains produits n\'ont pas été ajoutés')
@@ -217,7 +213,7 @@ function progress(list) {
         <div class="suggest-chips">
           <button
             v-for="p in popular"
-            :key="p.name"
+            :key="p.id"
             type="button"
             class="chip"
             :class="{ 'is-on': isSelected(p) }"

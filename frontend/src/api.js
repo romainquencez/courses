@@ -60,7 +60,6 @@ export const api = {
   },
   products: {
     all: () => request('GET', '/products'),
-    popular: () => request('GET', '/products/popular'),
     update: (id, data) => request('PATCH', `/products/${id}`, data)
   },
   version: () => request('GET', '/version')
