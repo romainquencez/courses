@@ -5,6 +5,7 @@ import HomeView from './views/HomeView.vue'
 import ListEditView from './views/ListEditView.vue'
 import ShoppingView from './views/ShoppingView.vue'
 import SectionsView from './views/SectionsView.vue'
+import ProductsView from './views/ProductsView.vue'
 import './style.css'
 
 const router = createRouter({
@@ -13,7 +14,8 @@ const router = createRouter({
     { path: '/', component: HomeView },
     { path: '/lists/:id', component: ListEditView },
     { path: '/lists/:id/courses', component: ShoppingView },
-    { path: '/rayons', component: SectionsView }
+    { path: '/rayons', component: SectionsView },
+    { path: '/produits', component: ProductsView }
   ]
 })
 

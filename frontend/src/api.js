@@ -59,7 +59,9 @@ export const api = {
     remove: (id) => request('DELETE', `/items/${id}`)
   },
   products: {
-    popular: () => request('GET', '/products/popular')
+    all: () => request('GET', '/products'),
+    popular: () => request('GET', '/products/popular'),
+    update: (id, data) => request('PATCH', `/products/${id}`, data)
   },
   version: () => request('GET', '/version')
 }

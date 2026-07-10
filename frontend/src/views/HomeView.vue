@@ -156,6 +156,9 @@ function progress(list) {
       >
         {{ push.enabled.value ? '🔔' : '🔕' }}
       </button>
+      <button class="btn-round" aria-label="Gérer les produits" @click="router.push('/produits')">
+        🏷️
+      </button>
       <button class="btn-round" aria-label="Gérer les rayons" @click="router.push('/rayons')">
         🗂️
       </button>
