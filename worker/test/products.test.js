@@ -69,3 +69,56 @@ test("l'ajout d'un article existant ne modifie pas le produit", async () => {
   expect(again.section_id).toBe(sections[0].id)
   expect(again.price_cents).toBe(100)
 })
+
+test('GET /api/products liste tout, trié par nombre de listes distinctes', async () => {
+  const sections = await (await call('GET', '/api/sections')).json()
+  const a = await (await call('POST', '/api/lists', { name: 'Cat A' })).json()
+  const b = await (await call('POST', '/api/lists', { name: 'Cat B' })).json()
+  await call('POST', `/api/lists/${a.id}/items`, { name: 'Café', section_id: sections[0].id, price_cents: 450 })
+  await call('POST', `/api/lists/${b.id}/items`, { name: 'café' })
+  await call('POST', `/api/lists/${b.id}/items`, { name: ' Café ' })
+  await call('POST', `/api/lists/${b.id}/items`, { name: 'Thé' })
+
+  const res = await call('GET', '/api/products')
+  expect(res.status).toBe(200)
+  const products = await res.json()
+
+  const cafe = products.find((p) => p.name === 'Café')
+  const the = products.find((p) => p.name === 'Thé')
+  // Le doublon dans B ne compte qu'une fois
+  expect(cafe.list_count).toBe(2)
+  expect(the.list_count).toBe(1)
+  expect(products.indexOf(cafe)).toBeLessThan(products.indexOf(the))
+  expect(cafe.section_name).toBe(sections[0].name)
+  expect(cafe.price_cents).toBe(450)
+})
+
+test('GET /api/products conserve les produits absents de toute liste', async () => {
+  const a = await (await call('POST', '/api/lists', { name: 'Éphémère' })).json()
+  await call('POST', `/api/lists/${a.id}/items`, { name: 'Unique' })
+  await call('DELETE', `/api/lists/${a.id}`)
+
+  const products = await (await call('GET', '/api/products')).json()
+  const orphan = products.find((p) => p.name === 'Unique')
+  expect(orphan.list_count).toBe(0)
+})
+
+test('POST /api/lists/:id/items accepte product_id', async () => {
+  const a = await (await call('POST', '/api/lists', { name: 'Par id A' })).json()
+  const b = await (await call('POST', '/api/lists', { name: 'Par id B' })).json()
+  const item = await (await call('POST', `/api/lists/${a.id}/items`, { name: 'Miel', price_cents: 600 })).json()
+
+  const res = await call('POST', `/api/lists/${b.id}/items`, { product_id: item.product_id, quantity: '2' })
+  expect(res.status).toBe(201)
+  const linked = await res.json()
+  expect(linked.name).toBe('Miel')
+  expect(linked.price_cents).toBe(600)
+  expect(linked.quantity).toBe('2')
+
+  const ko = await call('POST', `/api/lists/${b.id}/items`, { product_id: 99999 })
+  expect(ko.status).toBe(404)
+  expect(await ko.json()).toEqual({ error: 'Produit introuvable' })
+
+  const vide = await call('POST', `/api/lists/${b.id}/items`, {})
+  expect(vide.status).toBe(400)
+})

@@ -221,34 +221,3 @@ test('la duplication accepte un nom personnalisé et 404 sur liste inconnue', as
   res = await call('POST', '/api/lists/99999/duplicate', {})
   expect(res.status).toBe(404)
 })
-
-test('GET /api/products/popular classe les produits par nombre de listes distinctes', async () => {
-  // Liste A : ZtestLait (rayon 0), ZtestPain
-  const sections = await (await call('GET', '/api/sections')).json()
-  const a = await (await call('POST', '/api/lists', { name: 'Pop A' })).json()
-  await call('POST', `/api/lists/${a.id}/items`, { name: 'ZtestLait', section_id: sections[0].id })
-  await call('POST', `/api/lists/${a.id}/items`, { name: 'ZtestPain' })
-
-  // Liste B : « ztestlait » (casse différente, même produit) + doublon dans la même liste
-  const b = await (await call('POST', '/api/lists', { name: 'Pop B' })).json()
-  await call('POST', `/api/lists/${b.id}/items`, { name: 'ztestlait' })
-  await call('POST', `/api/lists/${b.id}/items`, { name: '  ZtestLait  ' })
-
-  const res = await call('GET', '/api/products/popular')
-  expect(res.status).toBe(200)
-  const all = await res.json()
-
-  const lait = all.find((p) => p.name.trim().toLowerCase() === 'ztestlait')
-  const pain = all.find((p) => p.name.trim().toLowerCase() === 'ztestpain')
-
-  // ZtestLait apparaît dans 2 listes distinctes (le doublon dans B ne compte qu'une fois)
-  expect(lait.list_count).toBe(2)
-  // ZtestPain dans 1 seule liste
-  expect(pain.list_count).toBe(1)
-  // Le plus présent est classé avant le moins présent
-  expect(all.indexOf(lait)).toBeLessThan(all.indexOf(pain))
-  // Le rayon le plus fréquent est conservé
-  expect(lait.section_id).toBe(sections[0].id)
-  // Limite respectée
-  expect(all.length).toBeLessThanOrEqual(30)
-})

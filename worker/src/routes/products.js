@@ -8,6 +8,19 @@ const priceSchema = z.number().int().min(0).max(100_000_000).nullable()
 
 export const productRoutes = new Hono()
 
+productRoutes.get('/products', async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT p.id, p.name, p.section_id, s.name AS section_name, p.price_cents,
+            count(DISTINCT i.list_id) AS list_count
+     FROM products p
+     LEFT JOIN sections s ON s.id = p.section_id
+     LEFT JOIN items i ON i.product_id = p.id
+     GROUP BY p.id
+     ORDER BY list_count DESC, p.name COLLATE NOCASE`
+  ).all()
+  return c.json(results)
+})
+
 productRoutes.patch('/products/:id', zValidator('json', z.object({
   name: nameSchema.optional(),
   section_id: z.number().int().nullable().optional(),

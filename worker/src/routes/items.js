@@ -14,17 +14,27 @@ const safeCtx = (c) => { try { return c.executionCtx } catch { return { waitUnti
 export const itemRoutes = new Hono()
 
 itemRoutes.post('/lists/:id/items', zValidator('json', z.object({
-  name: nameSchema,
+  product_id: z.number().int().positive().optional(),
+  name: nameSchema.optional(),
   quantity: quantitySchema.optional(),
   section_id: z.number().int().nullable().optional(),
   price_cents: priceSchema.optional()
+}).refine((b) => b.product_id !== undefined || b.name !== undefined, {
+  message: 'name ou product_id requis'
 })), async (c) => {
   const listId = intId(c)
   const list = listId && await c.env.DB.prepare('SELECT id FROM lists WHERE id = ?').bind(listId).first()
   if (!list) return c.json({ error: 'Liste introuvable' }, 404)
 
-  const { name, quantity = '', section_id = null, price_cents = null } = c.req.valid('json')
-  const productId = await findOrCreateProduct(c.env.DB, name, section_id, price_cents)
+  const { product_id, name, quantity = '', section_id = null, price_cents = null } = c.req.valid('json')
+  let productId
+  if (product_id !== undefined) {
+    const product = await c.env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(product_id).first()
+    if (!product) return c.json({ error: 'Produit introuvable' }, 404)
+    productId = product.id
+  } else {
+    productId = await findOrCreateProduct(c.env.DB, name, section_id, price_cents)
+  }
   const inserted = await c.env.DB.prepare(
     `INSERT INTO items (list_id, product_id, quantity, position)
      VALUES (?1, ?2, ?3,
