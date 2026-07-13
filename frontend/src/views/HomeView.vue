@@ -158,6 +158,9 @@ function progress(list) {
       <button class="btn-round" aria-label="Gérer les rayons" @click="router.push('/rayons')">
         🗂️
       </button>
+      <button class="btn-round" aria-label="Gérer les magasins" @click="router.push('/magasins')">
+        🏬
+      </button>
     </header>
 
     <div v-if="loaded && lists.length === 0" class="empty">

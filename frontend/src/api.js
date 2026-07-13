@@ -62,5 +62,11 @@ export const api = {
     all: () => request('GET', '/products'),
     update: (id, data) => request('PATCH', `/products/${id}`, data)
   },
+  stores: {
+    all: () => request('GET', '/stores'),
+    create: (name) => request('POST', '/stores', { name }),
+    update: (id, data) => request('PATCH', `/stores/${id}`, data),
+    remove: (id) => request('DELETE', `/stores/${id}`)
+  },
   version: () => request('GET', '/version')
 }
