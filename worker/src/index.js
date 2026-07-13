@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { sectionRoutes } from './routes/sections.js'
+import { storeRoutes } from './routes/stores.js'
 import { listRoutes } from './routes/lists.js'
 import { itemRoutes } from './routes/items.js'
 import { productRoutes } from './routes/products.js'
@@ -15,6 +16,7 @@ app.get('/version', (c) => {
 })
 
 app.route('/', sectionRoutes)
+app.route('/', storeRoutes)
 app.route('/', listRoutes)
 app.route('/', itemRoutes)
 app.route('/', productRoutes)
