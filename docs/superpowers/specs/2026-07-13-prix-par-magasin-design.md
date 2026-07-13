@@ -148,8 +148,12 @@ chaque ligne est celui du magasin choisi (rien sans sélection ou sans prix).
 
 ### `api.js` et `price.js`
 
-Signatures inchangées (`products.update` transporte `prices`,
-`stores.all()` alimente les sélecteurs et les modals). `price.js` inchangé.
+Signatures d'`api.js` inchangées (`products.update` transporte `prices`,
+`stores.all()` alimente les sélecteurs et les modals). `price.js` conserve
+ses fonctions et gagne deux convertisseurs partagés par les deux modals :
+`pricesToInputs(prices)` (tableau API → objet `{ store_id: saisie }`) et
+`inputsToPrices(inputs)` (objet de saisies → tableau API, champs vides ou
+invalides ignorés).
 
 ## Tests (worker)
 
